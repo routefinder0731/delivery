@@ -9,12 +9,14 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
+import org.sy.delivery.menu.domain.Menu;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -98,6 +100,15 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    @DisplayName("낙관적 락 충돌은 500이 아니라 409 CONCURRENT_MODIFICATION으로 응답한다")
+    void optimisticLockConflict() throws Exception {
+        mockMvc.perform(get("/test/optimistic-lock"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONCURRENT_MODIFICATION"))
+                .andExpect(jsonPath("$.message").value(ErrorCode.CONCURRENT_MODIFICATION.getMessage()));
+    }
+
+    @Test
     @DisplayName("예상하지 못한 예외는 500과 일반 메시지로 응답하고, 예외 메시지를 노출하지 않는다")
     void unexpectedException() throws Exception {
         mockMvc.perform(get("/test/unexpected"))
@@ -126,6 +137,11 @@ class GlobalExceptionHandlerTest {
 
         @GetMapping("/test/header")
         void header(@RequestHeader("Idempotency-Key") String key) {
+        }
+
+        @GetMapping("/test/optimistic-lock")
+        void optimisticLock() {
+            throw new ObjectOptimisticLockingFailureException(Menu.class, 1L);
         }
 
         @GetMapping("/test/unexpected")
