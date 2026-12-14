@@ -81,6 +81,7 @@ class StockConcurrencyTest extends IntegrationTestSupport {
             });
         }
         latch.await();
+        executor.shutdown();
         long elapsed = System.currentTimeMillis() - start;
 
         int remaining = menuRepository.findById(menuId).orElseThrow().getStock();
@@ -93,7 +94,7 @@ class StockConcurrencyTest extends IntegrationTestSupport {
 
     @Test
     @DisplayName("낙관적 락 + 재시도: 100명이 동시에 차감하면 재고가 0이 된다")
-    void optimisticLock() throws InterruptedException {
+    void optimisticLockWithRetry() throws InterruptedException {
         int threads = 100;
         ExecutorService executor = Executors.newFixedThreadPool(32);
         CountDownLatch latch = new CountDownLatch(threads);
@@ -108,17 +109,18 @@ class StockConcurrencyTest extends IntegrationTestSupport {
                     optimisticStockFacade.decreaseStock(menuId, 1);
                     success.incrementAndGet();
                 } catch (Exception e) {
-                    fail.incrementAndGet();   // 다른 사람이 먼저 고쳐서 버전이 안 맞음
+                    fail.incrementAndGet();   // 재시도를 다 써도 실패 (STOCK_CONFLICT)
                 } finally {
                     latch.countDown();
                 }
             });
         }
         latch.await();
+        executor.shutdown();
         long elapsed = System.currentTimeMillis() - start;
 
         int remaining = menuRepository.findById(menuId).orElseThrow().getStock();
-        System.out.println("[낙관적 락] 성공 = " + success.get() + ", 실패 = " + fail.get()
+        System.out.println("[낙관적 락 + 재시도] 성공 = " + success.get() + ", 실패 = " + fail.get()
                 + ", 남은 재고 = " + remaining + ", 걸린 시간 = " + elapsed + "ms");
 
         assertThat(success.get() + fail.get()).isEqualTo(threads);
