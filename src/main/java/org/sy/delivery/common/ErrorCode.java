@@ -43,6 +43,8 @@ public enum ErrorCode {
     STOCK_NOT_ENOUGH(HttpStatus.CONFLICT, "재고가 부족합니다."),
     STOCK_CONFLICT(HttpStatus.CONFLICT, "주문이 몰려 처리하지 못했습니다. 다시 시도해 주세요."),
 
+    // 동시 수정
+    CONCURRENT_MODIFICATION(HttpStatus.CONFLICT, "다른 요청이 먼저 수정했습니다. 다시 시도해 주세요."),
     ;
 
     private final HttpStatus status;

@@ -3,6 +3,7 @@ package org.sy.delivery.common;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
@@ -83,6 +84,16 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(code.getStatus())
                 .body(new ErrorResponse(code.name(), code.getMessage()));
     }
+
+    // 동시 수정 충돌 (낙관적 락 버전 불일치, 409)
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleOptimisticLock(ObjectOptimisticLockingFailureException e) {
+        log.warn("동시 수정 충돌: {}", e.getMessage());
+        ErrorCode code = ErrorCode.CONCURRENT_MODIFICATION;
+        return ResponseEntity.status(code.getStatus())
+                .body(new ErrorResponse(code.name(), code.getMessage()));
+    }
+
     private ResponseEntity<ErrorResponse> badRequest(String message) {
         return ResponseEntity.badRequest()
                 .body(new ErrorResponse(ErrorCode.INVALID_INPUT.name(), message));
