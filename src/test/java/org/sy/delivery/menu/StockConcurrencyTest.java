@@ -6,15 +6,19 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.sy.delivery.common.id.SnowflakeIdGenerator;
 import org.sy.delivery.menu.domain.Menu;
 import org.sy.delivery.menu.domain.MenuRepository;
+import org.sy.delivery.menu.domain.MenuStatus;
 import org.sy.delivery.menu.service.MenuService;
+import org.sy.delivery.menu.service.OptimisticStockFacade;
 import org.sy.delivery.support.IntegrationTestSupport;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -36,6 +40,9 @@ class StockConcurrencyTest extends IntegrationTestSupport {
 
     Long menuId;
 
+    @Autowired
+    OptimisticStockFacade optimisticStockFacade;
+
     @BeforeEach
     void setUp() {
         // 재고 100인 메뉴 하나 (storeId는 FK가 없어서 아무 값이나 OK)
@@ -50,20 +57,24 @@ class StockConcurrencyTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("락 없이 100명이 동시에 차감하면 Lost Update로 재고가 0이 되지 않는다")
-    void withoutLock() throws InterruptedException {
+    @DisplayName("낙관적 락(재시도 없음): 100명이 동시에 차감하면 충돌한 요청은 실패하고 성공한 만큼만 차감된다")
+    void optimisticLockWithoutRetry() throws InterruptedException {
         int threads = 100;
         ExecutorService executor = Executors.newFixedThreadPool(32);
         CountDownLatch latch = new CountDownLatch(threads);
+        AtomicInteger success = new AtomicInteger();
+        AtomicInteger fail = new AtomicInteger();
 
         long start = System.currentTimeMillis();
         for (int i = 0; i < threads; i++) {
             executor.submit(() -> {
                 try {
-                    // 락 없이 조회 → 차감 → 저장 (예전 방식)
                     Menu menu = menuRepository.findById(menuId).orElseThrow();
                     menu.decreaseStock(1);
                     menuRepository.save(menu);
+                    success.incrementAndGet();
+                } catch (ObjectOptimisticLockingFailureException e) {
+                    fail.incrementAndGet();   // 다른 사람이 먼저 고쳐서 버전이 안 맞음
                 } finally {
                     latch.countDown();
                 }
@@ -74,8 +85,47 @@ class StockConcurrencyTest extends IntegrationTestSupport {
         long elapsed = System.currentTimeMillis() - start;
 
         int remaining = menuRepository.findById(menuId).orElseThrow().getStock();
-        System.out.println("[락 없음] 남은 재고 = " + remaining + ", 걸린 시간 = " + elapsed + "ms");
-        assertThat(remaining).isGreaterThan(0);
+        System.out.println("[낙관적 락 - 재시도 없음] 성공 = " + success.get() + ", 실패 = " + fail.get()
+                + ", 남은 재고 = " + remaining + ", 걸린 시간 = " + elapsed + "ms");
+
+        assertThat(success.get() + fail.get()).isEqualTo(threads);
+        assertThat(remaining).isEqualTo(100 - success.get());
+    }
+
+    @Test
+    @DisplayName("낙관적 락 + 재시도: 100명이 동시에 차감하면 재고가 0이 된다")
+    void optimisticLockWithRetry() throws InterruptedException {
+        int threads = 100;
+        ExecutorService executor = Executors.newFixedThreadPool(32);
+        CountDownLatch latch = new CountDownLatch(threads);
+
+        AtomicInteger success = new AtomicInteger();
+        AtomicInteger fail = new AtomicInteger();
+
+        long start = System.currentTimeMillis();
+        for (int i = 0; i < threads; i++) {
+            executor.submit(() -> {
+                try {
+                    optimisticStockFacade.decreaseStock(menuId, 1);
+                    success.incrementAndGet();
+                } catch (Exception e) {
+                    fail.incrementAndGet();   // 재시도를 다 써도 실패 (STOCK_CONFLICT)
+                } finally {
+                    latch.countDown();
+                }
+            });
+        }
+        latch.await();
+        executor.shutdown();
+        long elapsed = System.currentTimeMillis() - start;
+
+        int remaining = menuRepository.findById(menuId).orElseThrow().getStock();
+        System.out.println("[낙관적 락 + 재시도] 성공 = " + success.get() + ", 실패 = " + fail.get()
+                + ", 남은 재고 = " + remaining + ", 걸린 시간 = " + elapsed + "ms");
+
+        assertThat(success.get() + fail.get()).isEqualTo(threads);
+        assertThat(remaining).isEqualTo(100 - success.get());
+        assertThat(remaining).isZero();
     }
 
     @Test
@@ -89,7 +139,6 @@ class StockConcurrencyTest extends IntegrationTestSupport {
         for (int i = 0; i < threads; i++) {
             executor.submit(() -> {
                 try {
-                    // 실제 운영 로직 (SELECT ... FOR UPDATE)
                     menuService.decreaseStock(menuId, 1);
                 } finally {
                     latch.countDown();
@@ -103,5 +152,34 @@ class StockConcurrencyTest extends IntegrationTestSupport {
         int remaining = menuRepository.findById(menuId).orElseThrow().getStock();
         System.out.println("[비관적 락] 남은 재고 = " + remaining + ", 걸린 시간 = " + elapsed + "ms");
         assertThat(remaining).isZero();
+    }
+
+    @Test
+    @DisplayName("조건부 UPDATE로 100명이 동시에 차감하면 재고가 0이 되고 품절된다")
+    void conditionalUpdate() throws InterruptedException {
+        int threads = 100;
+        ExecutorService executor = Executors.newFixedThreadPool(32);
+        CountDownLatch latch = new CountDownLatch(threads);
+
+        long start = System.currentTimeMillis();
+        for (int i = 0; i < threads; i++) {
+            executor.submit(() -> {
+                try {
+                    menuService.decreaseStockWithConditionalUpdate(menuId, 1);
+                } finally {
+                    latch.countDown();
+                }
+            });
+        }
+        latch.await();
+        executor.shutdown();
+        long elapsed = System.currentTimeMillis() - start;
+
+        Menu menu = menuRepository.findById(menuId).orElseThrow();
+        int remaining = menu.getStock();
+
+        System.out.println("[조건부 UPDATE] 남은 재고 = " + remaining + ", 걸린 시간 = " + elapsed + "ms");
+        assertThat(remaining).isZero();
+        assertThat(menu.getStatus()).isEqualTo(MenuStatus.SOLD_OUT);
     }
 }

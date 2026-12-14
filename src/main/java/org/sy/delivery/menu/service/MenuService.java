@@ -8,6 +8,7 @@ import org.sy.delivery.common.ErrorCode;
 import org.sy.delivery.common.id.SnowflakeIdGenerator;
 import org.sy.delivery.menu.domain.Menu;
 import org.sy.delivery.menu.domain.MenuRepository;
+import org.sy.delivery.menu.domain.MenuStatus;
 import org.sy.delivery.menu.dto.MenuCreateRequest;
 import org.sy.delivery.menu.dto.MenuInfo;
 import org.sy.delivery.menu.dto.MenuResponse;
@@ -85,11 +86,11 @@ public class MenuService {
                 .toList();
     }
 
-    // 메뉴 재고 차감
+    // 주문 재고 차감
+    // (비관적 락: SELECT ... FOR UPDATE로 같은 메뉴는 한 번에 하나씩 차감한다. ADR-0007)
     @Transactional
     public void decreaseStock(Long menuId, int quantity) {
         // 비관적 락으로 변경
-        //Menu menu = menuRepository.findById(menuId)
         Menu menu = menuRepository.findByIdForUpdate(menuId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MENU_NOT_FOUND));
         menu.decreaseStock(quantity);
@@ -103,5 +104,28 @@ public class MenuService {
             throw new BusinessException(ErrorCode.MENU_NOT_FOUND);
         }
         return menu;
+    }
+
+    // 비교용: 낙관적 락(@Version)으로 차감한다.
+    // 재시도는 OptimisticStockFacade가 맡는다. 주문에서는 사용하지 않는다(ADR-0007)
+    @Transactional
+    public void decreaseStockWithOptimisticLock(Long menuId, int quantity) {
+        Menu menu = menuRepository.findById(menuId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MENU_NOT_FOUND));
+        menu.decreaseStock(quantity);
+    }
+
+    // 비교용: 조회 없이 조건부 UPDATE로 차감한다.
+    // 주문에서는 사용하지 않는다(ADR-0007)
+    @Transactional
+    public void decreaseStockWithConditionalUpdate(Long menuId, int quantity) {
+        if (quantity <= 0) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        int updated = menuRepository.decreaseStockIfEnough(menuId, quantity);
+        if (updated <= 0) {
+            throw new BusinessException(ErrorCode.STOCK_NOT_ENOUGH);
+        }
+        menuRepository.markSoldOutIfEmpty(menuId, MenuStatus.SOLD_OUT);
     }
 }

@@ -4,6 +4,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -28,6 +29,9 @@ public class Menu extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private MenuStatus status;
 
+    @Version
+    private Long version;
+
     // 새 메뉴는 판매 중으로 시작하되, 재고가 없으면 품절로 시작한다
     public Menu(Long id, Long storeId, String name, int price, int stock) {
         super(id);
@@ -48,7 +52,7 @@ public class Menu extends BaseEntity {
         }
     }
 
-    // 풀절 처리
+    // 품절 처리
     public void markSoldOut() {
         this.status = MenuStatus.SOLD_OUT;
     }
@@ -67,7 +71,7 @@ public class Menu extends BaseEntity {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
         if (this.stock < quantity) {
-            throw new BusinessException(ErrorCode.MENU_OUT_OF_STOCK);
+            throw new BusinessException(ErrorCode.STOCK_NOT_ENOUGH);
         }
         this.stock = stock - quantity;
         if (this.stock <= 0) {
