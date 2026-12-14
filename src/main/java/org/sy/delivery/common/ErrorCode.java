@@ -41,6 +41,7 @@ public enum ErrorCode {
 
     // 재고
     STOCK_NOT_ENOUGH(HttpStatus.CONFLICT, "재고가 부족합니다."),
+    STOCK_CONFLICT(HttpStatus.CONFLICT, "주문이 몰려 처리하지 못했습니다. 다시 시도해 주세요."),
 
     ;
 

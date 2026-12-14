@@ -104,4 +104,11 @@ public class MenuService {
         }
         return menu;
     }
+
+    @Transactional
+    public void decreaseStockWithOptimisticLock(Long menuId, int quantity) {
+        Menu menu = menuRepository.findById(menuId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MENU_NOT_FOUND));
+        menu.decreaseStock(quantity);
+    }
 }
