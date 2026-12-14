@@ -8,6 +8,7 @@ import org.sy.delivery.common.ErrorCode;
 import org.sy.delivery.common.id.SnowflakeIdGenerator;
 import org.sy.delivery.menu.domain.Menu;
 import org.sy.delivery.menu.domain.MenuRepository;
+import org.sy.delivery.menu.domain.MenuStatus;
 import org.sy.delivery.menu.dto.MenuCreateRequest;
 import org.sy.delivery.menu.dto.MenuInfo;
 import org.sy.delivery.menu.dto.MenuResponse;
@@ -110,5 +111,17 @@ public class MenuService {
         Menu menu = menuRepository.findById(menuId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MENU_NOT_FOUND));
         menu.decreaseStock(quantity);
+    }
+
+    @Transactional
+    public void decreaseStockWithConditionalUpdate(Long menuId, int quantity) {
+        if (quantity <= 0) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        int updated = menuRepository.decreaseStockIfEnough(menuId, quantity);
+        if (updated <= 0) {
+            throw new BusinessException(ErrorCode.STOCK_NOT_ENOUGH);
+        }
+        menuRepository.markSoldOutIfEmpty(menuId, MenuStatus.SOLD_OUT);
     }
 }
