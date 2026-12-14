@@ -38,6 +38,10 @@ public enum ErrorCode {
     DELIVERY_AREA_NOT_SUPPORTED(HttpStatus.CONFLICT, "배달할 수 없는 지역입니다."),
     BELOW_MIN_ORDER_AMOUNT(HttpStatus.CONFLICT, "최소 주문 금액보다 적습니다."),
     ORDER_NOT_FOUND(HttpStatus.NOT_FOUND, "주문을 찾을 수 없습니다."),
+
+    // 재고
+    STOCK_NOT_ENOUGH(HttpStatus.CONFLICT, "재고가 부족합니다."),
+
     ;
 
     private final HttpStatus status;

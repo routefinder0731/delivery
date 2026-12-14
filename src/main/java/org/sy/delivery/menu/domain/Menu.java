@@ -67,7 +67,7 @@ public class Menu extends BaseEntity {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
         if (this.stock < quantity) {
-            throw new BusinessException(ErrorCode.MENU_OUT_OF_STOCK);
+            throw new BusinessException(ErrorCode.STOCK_NOT_ENOUGH);
         }
         this.stock = stock - quantity;
         if (this.stock <= 0) {
