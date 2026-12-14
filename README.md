@@ -14,7 +14,7 @@
 
 ## 진행 상황
 
-MVP(주문 → 결제 → 상태 변경이 끝까지 동작하는 첫 버전)는 2026-12-14에, 아래 고도화까지는 2026-12-21에 마칠 예정입니다.
+2026.12.14에 MVP를 공개했습니다(주문 생성까지 동작). 결제·주문 상태 변경은 12.16까지, 고도화는 12.21까지 진행합니다.
 
 - [x] 기반: Docker Compose(MySQL master·replica, Redis, Kafka), Flyway, Testcontainers, Snowflake ID, 공통 예외 처리
 - [x] 회원가입·로그인(JWT), Refresh Token 재발급·로그아웃
@@ -22,17 +22,20 @@ MVP(주문 → 결제 → 상태 변경이 끝까지 동작하는 첫 버전)는
 - [x] 메뉴 등록·수정·판매 상태
 - [x] 장바구니
 - [x] 주문 생성·조회
-- [ ] 재고 차감 동시성 (비관적 락 / 낙관적 락 / 조건부 UPDATE 비교)
-      > ("락 없이 89~95개 남음 → 비관적 락 0개")
-- [ ] 결제 (Mock PG, 멱등성) (진행중)
-- [ ] 주문 상태 변경 (수락·조리·배달·취소) (진행중)
-- [ ] Kafka 이벤트·실시간 알림·배차
+- [ ] 재고 차감 동시성: 비관적 락 완료 (100건 동시 차감 시 락 없이 89~95개 남음 → 비관적 락 0개), 낙관적 락·조건부 UPDATE 비교 진행 중
+- [ ] 결제 (Mock PG, 멱등성) (진행 중)
+- [ ] 주문 상태 변경 (수락·조리·배달·취소) (진행 중)
+- [ ] Kafka 이벤트(Transactional Outbox)·실시간 알림
 - [ ] Redis 캐싱, readOnly 트랜잭션의 replica 라우팅
 - [ ] AWS 배포(EC2 + Docker Compose, GitHub Actions)
-- [ ] 모니터링(CloudWatch, Actuator·Prometheus·Grafana)
-- [ ] 정산 배치, 부하 테스트(k6)
+- [ ] 모니터링(Actuator·Prometheus·Grafana)
+- [ ] 부하 테스트(k6)
 
-통합 테스트 127개 (실제 MySQL·Redis를 Testcontainers로 띄워 검증)
+**이후 계획**
+- [ ] 배차 (라이더 콜 수락 동시성, 조건부 UPDATE)
+- [ ] 정산 배치
+
+통합 테스트 129개 (실제 MySQL·Redis를 Testcontainers로 띄워 검증)
 
 ## 구현된 API
 
