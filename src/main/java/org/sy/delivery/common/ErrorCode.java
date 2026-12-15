@@ -45,7 +45,13 @@ public enum ErrorCode {
 
     // 동시 수정
     CONCURRENT_MODIFICATION(HttpStatus.CONFLICT, "다른 요청이 먼저 수정했습니다. 다시 시도해 주세요."),
+
+    // 결제
+    ORDER_NOT_PAYABLE(HttpStatus.CONFLICT, "결제할 수 없는 주문 상태입니다."),
+    PAYMENT_FAILED(HttpStatus.BAD_GATEWAY, "결제에 실패했습니다. 다시 시도해 주세요."),
+
     ;
+
 
     private final HttpStatus status;
     private final String message;

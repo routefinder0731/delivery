@@ -6,7 +6,6 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -17,8 +16,6 @@ public interface MenuRepository extends JpaRepository<Menu, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select m from Menu m where m.id = :menuId")
     Optional<Menu> findByIdForUpdate(@Param("menuId") Long menuId);
-
-
 
     // 비교용: 재고가 충분할 때만 DB에서 바로 차감한다.
     // 수정된 행 수를 돌려준다(0이면 재고 부족). ADR-0007

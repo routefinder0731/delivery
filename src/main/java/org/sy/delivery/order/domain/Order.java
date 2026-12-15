@@ -7,6 +7,8 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.sy.delivery.common.BusinessException;
+import org.sy.delivery.common.ErrorCode;
 import org.sy.delivery.common.entity.BaseEntity;
 
 import java.time.Instant;
@@ -47,4 +49,18 @@ public class Order extends BaseEntity {
     public int getPaymentAmount() {
         return totalAmount + deliveryFee;
     }
+
+    // 결제 가능한 상태인지 확인 (결제 대기가 아니면 예외)
+    public void checkPayable() {
+        if (status != OrderStatus.PENDING_PAYMENT) {
+            throw new BusinessException(ErrorCode.ORDER_NOT_PAYABLE);
+        }
+    }
+
+    // 결제 후 주문 완료로 변경 ( 결제 대기 상태에서만 가능)
+    public void markPaid() {
+        checkPayable();
+        status = OrderStatus.ORDERED;
+    }
+
 }
