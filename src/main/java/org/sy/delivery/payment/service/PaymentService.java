@@ -1,6 +1,7 @@
 package org.sy.delivery.payment.service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.sy.delivery.common.BusinessException;
@@ -16,7 +17,7 @@ import org.sy.delivery.payment.pg.PgResult;
 
 import java.util.Optional;
 
-
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -52,16 +53,22 @@ public class PaymentService {
         // 4. PG 승인 요청
         PgResult result = pgClient.approve(orderId, order.getPaymentAmount());
 
-        // 5. 실패면 → Payment.failed(...) 저장 후 PAYMENT_FAILED 예외
-        //    성공이면 → Payment.approved(...) 저장, order.markPaid()
+        // 5. 실패면 ->  FAILED 기록 저장 후 반환 (주문은 결제 대기 유지)
+        //    성공이면 -> Payment.approved(...) 저장, order.markPaid()
         if (!result.success()) {
-            // TODO: 실패 기록 저장 구현 필요
-            //Payment.failed(userId, orderId, idempotencyKey, order.getPaymentAmount());
-            throw new BusinessException(ErrorCode.PAYMENT_FAILED);
+            // 실패 기록을 남기고, 주문은 결제 대기 그대로 둔다.(다른 키로 재시도 가능)
+            Payment failed = Payment.failed(idGenerator.nextId(), orderId, idempotencyKey, order.getPaymentAmount());
+            paymentRepository.save(failed);
+
+            log.warn("결제 실패: orderId={}, key={}", orderId, idempotencyKey);
+
+            return PaymentResponse.from(failed);
         }
         Payment payment = Payment.approved(idGenerator.nextId(), orderId, idempotencyKey, order.getPaymentAmount(), result.pgTransactionId());
         paymentRepository.save(payment);
         order.markPaid();
+
+        log.info("결제 승인: orderId={}, paymentId={}, amount={}", orderId, payment.getId(), payment.getAmount());
 
         // 6. 저장한 결제로 응답
         return PaymentResponse.from(payment);

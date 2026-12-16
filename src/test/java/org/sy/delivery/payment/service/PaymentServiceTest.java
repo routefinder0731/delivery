@@ -135,4 +135,5 @@ class PaymentServiceTest extends IntegrationTestSupport {
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.IDEMPOTENCY_KEY_MISMATCH);
     }
+
 }
