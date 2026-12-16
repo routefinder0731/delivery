@@ -38,6 +38,8 @@ public enum ErrorCode {
     DELIVERY_AREA_NOT_SUPPORTED(HttpStatus.CONFLICT, "배달할 수 없는 지역입니다."),
     BELOW_MIN_ORDER_AMOUNT(HttpStatus.CONFLICT, "최소 주문 금액보다 적습니다."),
     ORDER_NOT_FOUND(HttpStatus.NOT_FOUND, "주문을 찾을 수 없습니다."),
+    ORDER_NOT_CANCELABLE(HttpStatus.CONFLICT, "취소할 수 없는 주문 상태입니다."),
+    ORDER_STATUS_NOT_CHANGEABLE(HttpStatus.CONFLICT, "주문 상태를 변경할 수 없습니다."),
 
     // 재고
     STOCK_NOT_ENOUGH(HttpStatus.CONFLICT, "재고가 부족합니다."),
@@ -50,7 +52,6 @@ public enum ErrorCode {
     ORDER_NOT_PAYABLE(HttpStatus.CONFLICT, "결제할 수 없는 주문 상태입니다."),
     PAYMENT_FAILED(HttpStatus.BAD_GATEWAY, "결제에 실패했습니다. 다시 시도해 주세요."),
     IDEMPOTENCY_KEY_MISMATCH(HttpStatus.CONFLICT, "이미 다른 요청에 사용된 키입니다."),
-    ORDER_NOT_CANCELABLE(HttpStatus.CONFLICT, "취소할 수 없는 주문 상태입니다."),
 
     ;
 

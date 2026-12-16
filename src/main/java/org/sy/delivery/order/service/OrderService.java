@@ -14,8 +14,11 @@ import org.sy.delivery.order.domain.Order;
 import org.sy.delivery.order.domain.OrderItem;
 import org.sy.delivery.order.domain.OrderItemRepository;
 import org.sy.delivery.order.domain.OrderRepository;
+import org.sy.delivery.order.domain.OrderStatus;
 import org.sy.delivery.order.dto.OrderCreateRequest;
 import org.sy.delivery.order.dto.OrderResponse;
+import org.sy.delivery.store.domain.Store;
+import org.sy.delivery.store.domain.StoreRepository;
 import org.sy.delivery.store.dto.StoreInfo;
 import org.sy.delivery.store.service.StoreService;
 
@@ -31,6 +34,7 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class OrderService {
     private final OrderRepository orderRepository;
+    private final StoreRepository storeRepository;
     private final OrderItemRepository orderItemRepository;
     private final CartService cartService;
     private final StoreService storeService;
@@ -135,5 +139,29 @@ public class OrderService {
         }
 
         return OrderResponse.of(order, orderItems);
+    }
+
+    // 사장님이 자기 가게 주문의 상태를 바꾼다
+    @Transactional
+    public OrderResponse changeStatus(Long ownerId, Long orderId, OrderStatus next) {
+        // 1. 주문 조회 (없으면 ORDER_NOT_FOUND)
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
+
+        // 2. 주문의 가게 조회 (없으면 STORE_NOT_FOUND)
+        //    order.getStoreId()로 storeRepository에서 찾기
+        Store store = storeRepository.findById(order.getStoreId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.STORE_NOT_FOUND));
+
+        // 3. 내 가게가 아니면 FORBIDDEN
+        if (!store.isOwnedBy(ownerId)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+
+        // 4. 상태 변경 (규칙 검사는 Order와 OrderStatus가 함)
+        order.changeStatus(next);
+
+        // 5. 주문 항목과 함께 응답
+        return OrderResponse.of(order, orderItemRepository.findAllByOrderId(orderId));
     }
 }
