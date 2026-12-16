@@ -119,5 +119,21 @@ class PaymentServiceTest extends IntegrationTestSupport {
                 .isEqualTo(ErrorCode.ORDER_NOT_FOUND);
     }
 
+    @Test
+    @DisplayName("이미 사용한 멱등성 키로 다른 주문을 결제하면 IDEMPOTENCY_KEY_MISMATCH 예외가 난다")
+    void idempotencyKeyMismatch() {
+        // given: 주문 A를 pay-key-1로 결제 + 같은 손님의 주문 B를 하나 더 저장
+        paymentService.pay(userId, orderId, "pay-key-1");
+
+        Order order2 = new Order(idGenerator.nextId(), userId, 1L, 18000, 3000, "서울시 강남구", "1168010100");
+        orderRepository.save(order2);
+        Long orderId2 = order2.getId();
+
+        // when & then: 주문 B를 같은 키(pay-key-1)로 결제하면 IDEMPOTENCY_KEY_MISMATCH
+        assertThatThrownBy(() -> paymentService.pay(userId, orderId2, "pay-key-1"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.IDEMPOTENCY_KEY_MISMATCH);
+    }
 
 }
