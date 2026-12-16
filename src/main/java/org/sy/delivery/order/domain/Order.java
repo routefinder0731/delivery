@@ -63,4 +63,12 @@ public class Order extends BaseEntity {
         status = OrderStatus.ORDERED;
     }
 
+    // 결제 대기가 아니면 예외 / 맞으면 CANCELED
+    public void cancel() {
+        if (status != OrderStatus.PENDING_PAYMENT) {
+            throw new BusinessException(ErrorCode.ORDER_NOT_CANCELABLE);
+        }
+        status = OrderStatus.CANCELED;
+    }
+
 }

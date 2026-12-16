@@ -3,7 +3,6 @@ package org.sy.delivery.order.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.sy.delivery.cart.domain.CartItem;
 import org.sy.delivery.cart.dto.CartItemInfo;
 import org.sy.delivery.cart.service.CartService;
 import org.sy.delivery.common.BusinessException;
@@ -118,6 +117,23 @@ public class OrderService {
         Order order = orderRepository.findByIdAndUserId(orderId, userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
         List<OrderItem> orderItems = orderItemRepository.findAllByOrderId(orderId);
+        return OrderResponse.of(order, orderItems);
+    }
+
+    // 내 주문을 취소한다 (남의 주문이면 404)
+    @Transactional
+    public OrderResponse cancel(Long userId, Long orderId) {
+        Order order = orderRepository.findByIdAndUserIdForUpdate(orderId, userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
+        order.cancel();
+
+        List<OrderItem> orderItems = orderItemRepository.findAllByOrderId(orderId);
+        for (OrderItem item : orderItems.stream()
+                .sorted(Comparator.comparing(OrderItem::getMenuId))
+                .toList()) {
+            menuService.increaseStock(item.getMenuId(), item.getQuantity());
+        }
+
         return OrderResponse.of(order, orderItems);
     }
 }

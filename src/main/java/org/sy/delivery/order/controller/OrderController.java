@@ -36,4 +36,9 @@ public class OrderController {
         return orderService.getOrder(authUser.userId(), orderId);
     }
 
+    @PostMapping("/{orderId}/cancel")
+    public OrderResponse cancelOrder(@AuthenticationPrincipal AuthUser authUser,
+                                     @PathVariable Long orderId) {
+        return orderService.cancel(authUser.userId(), orderId);
+    }
 }
