@@ -83,4 +83,21 @@ public class Menu extends BaseEntity {
     public boolean belongsTo(Long storeId) {
         return this.storeId.equals(storeId);
     }
+
+    // 취소 등으로 재고를 되돌린다.
+    // (재고가 0이라 품절이었으면 다시 판매 중으로)
+    public void increaseStock(int quantity) {
+        // 1. quantity <= 0 이면 INVALID_INPUT
+        if (quantity <= 0) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+
+        // 2. stock += quantity
+        this.stock = stock + quantity;
+
+        // 3. 품절 상태였으면 판매 중으로 (markOnSale 재사용)
+        if (this.status == MenuStatus.SOLD_OUT) {
+            markOnSale();
+        }
+    }
 }

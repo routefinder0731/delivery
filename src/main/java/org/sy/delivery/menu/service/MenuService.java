@@ -128,4 +128,12 @@ public class MenuService {
         }
         menuRepository.markSoldOutIfEmpty(menuId, MenuStatus.SOLD_OUT);
     }
+
+    // 취소 등으로 재고를 되돌린다.
+    @Transactional
+    public void increaseStock(Long menuId, int quantity) {
+        Menu menu = menuRepository.findByIdForUpdate(menuId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MENU_NOT_FOUND));
+        menu.increaseStock(quantity);
+    }
 }
