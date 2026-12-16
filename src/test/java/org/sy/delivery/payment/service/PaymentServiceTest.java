@@ -1,0 +1,123 @@
+package org.sy.delivery.payment.service;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.sy.delivery.common.BusinessException;
+import org.sy.delivery.common.ErrorCode;
+import org.sy.delivery.common.id.SnowflakeIdGenerator;
+import org.sy.delivery.order.domain.Order;
+import org.sy.delivery.order.domain.OrderRepository;
+import org.sy.delivery.order.domain.OrderStatus;
+import org.sy.delivery.payment.domain.PaymentRepository;
+import org.sy.delivery.payment.domain.PaymentStatus;
+import org.sy.delivery.payment.dto.PaymentResponse;
+import org.sy.delivery.support.IntegrationTestSupport;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@SpringBootTest
+class PaymentServiceTest extends IntegrationTestSupport {
+
+    @Autowired
+    PaymentRepository paymentRepository;
+
+    @Autowired
+    OrderRepository orderRepository;
+
+    @Autowired
+    SnowflakeIdGenerator idGenerator;
+
+    @Autowired
+    private PaymentService paymentService;
+
+    Long orderId;
+    Long userId;
+
+    @AfterEach
+    void cleanUp() {
+        paymentRepository.deleteAllInBatch();
+        orderRepository.deleteAllInBatch();
+    }
+
+    @BeforeEach
+    void setUp() {
+        Order order = new Order(idGenerator.nextId(), 1L, 1L, 18000, 3000, "서울시 강남구", "1168010100");
+        orderRepository.save(order);
+        orderId = order.getId();
+        userId = order.getUserId();
+    }
+
+    @Test
+    @DisplayName("결제에 성공하면 승인 결제가 저장되고 주문이 ORDERED가 된다")
+    void paidSuccess() {
+        // given
+        // @BeforeEach에서 결제 대기 주문(18000 + 배달비 3000)을 저장함
+
+        // when
+        PaymentResponse paymentResponse = paymentService.pay(userId, orderId, "pay-key-1");
+
+        // then
+        // 승인 체크
+        assertThat(paymentResponse.status()).isEqualTo(PaymentStatus.APPROVED);
+        // 금액 체크
+        assertThat(paymentResponse.amount()).isEqualTo(21000);
+        // 주문 완료 체크
+        Order order = orderRepository.findById(orderId).orElseThrow();
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.ORDERED);
+    }
+
+    @Test
+    @DisplayName("같은 멱등성 키로 두번 결제하면 결제는 한번만 된다.")
+    void sameIdempotencyKey() {
+        // given
+        // @BeforeEach에서 결제 대기 주문(18000 + 배달비 3000)을 저장함
+
+        // when
+        PaymentResponse paymentResponse1 = paymentService.pay(userId, orderId, "pay-key-1");
+        PaymentResponse paymentResponse2 = paymentService.pay(userId, orderId, "pay-key-1");
+
+        // then
+        // 결제1과 결제2의 paymentId가 같으면 true
+        assertThat(paymentResponse1.paymentId()).isEqualTo(paymentResponse2.paymentId());
+
+        // paymentRepository.count()가 1이면 true
+        assertThat(paymentRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("이미 결제된 주문에 다른 키로 → ORDER_NOT_PAYABLE 예외")
+    void duplicatePayment() {
+        // given
+        // 1. 먼저 결제
+        paymentService.pay(userId, orderId, "pay-key-1");
+
+        // when & then
+        // 2. 이미 결제된 주문 정보를 다른 idempotencyKey로 결제 시도
+        // 3. 중복결제에 대한 ORDER_NOT_PAYABLE 예외 처리
+        assertThatThrownBy(() -> paymentService.pay(userId, orderId, "pay-key-2"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.ORDER_NOT_PAYABLE);
+    }
+
+    @Test
+    @DisplayName("남의 주문 결제 → ORDER_NOT_FOUND 예외")
+    void unknownOrder() {
+        // given
+        // @BeforeEach에서 결제 대기 주문(18000 + 배달비 3000)을 저장함
+
+        // when & then
+        // 다른 userId로 남의 주문 결제 시도 시 ORDER_NOT_FOUND 예외 처리
+        assertThatThrownBy(() -> paymentService.pay(userId+1L, orderId, "pay-key-1"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.ORDER_NOT_FOUND);
+    }
+
+
+}
