@@ -71,4 +71,11 @@ public class Order extends BaseEntity {
         status = OrderStatus.CANCELED;
     }
 
+    public void changeStatus(OrderStatus next){
+        if (!status.canChangeTo(next)) {
+            throw new BusinessException(ErrorCode.ORDER_STATUS_NOT_CHANGEABLE);
+        }
+        this.status = next;
+    }
+
 }
