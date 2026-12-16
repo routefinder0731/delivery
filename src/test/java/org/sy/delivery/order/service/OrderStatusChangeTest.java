@@ -1,4 +1,4 @@
-package org.sy.delivery.order;
+package org.sy.delivery.order.service;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,8 +12,6 @@ import org.sy.delivery.common.id.SnowflakeIdGenerator;
 import org.sy.delivery.order.domain.Order;
 import org.sy.delivery.order.domain.OrderRepository;
 import org.sy.delivery.order.domain.OrderStatus;
-import org.sy.delivery.order.dto.OrderResponse;
-import org.sy.delivery.order.service.OrderService;
 import org.sy.delivery.payment.domain.PaymentRepository;
 import org.sy.delivery.payment.service.PaymentService;
 import org.sy.delivery.store.domain.Store;
@@ -26,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 
 @SpringBootTest
-class OwnerOrderControllerTest extends IntegrationTestSupport {
+class OrderStatusChangeTest extends IntegrationTestSupport {
 
     private static final Long OWNER_ID = 100L;   // 사장님 (손님 1L과 다른 번호)
 
@@ -77,7 +75,7 @@ class OwnerOrderControllerTest extends IntegrationTestSupport {
     void changeStatus() {
         // given
         // when
-        OrderResponse orderResponse = orderService.changeStatus(OWNER_ID, orderId, OrderStatus.COOKING);
+        orderService.changeStatus(OWNER_ID, orderId, OrderStatus.COOKING);
 
         // then
         assertThat(orderRepository.findById(orderId).orElseThrow().getStatus()).isEqualTo(OrderStatus.COOKING);
