@@ -55,6 +55,11 @@ dependencies {
     testImplementation 'org.springframework.security:spring-security-test'
 
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+
+    // Kafka: Outbox 이벤트 발행·소비
+    implementation 'org.springframework.boot:spring-boot-starter-kafka'
+    testImplementation 'org.springframework.boot:spring-boot-starter-kafka-test'
+    testImplementation 'org.testcontainers:testcontainers-kafka'
 }
 
 tasks.named('test') {
