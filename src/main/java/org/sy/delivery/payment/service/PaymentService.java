@@ -9,6 +9,9 @@ import org.sy.delivery.common.ErrorCode;
 import org.sy.delivery.common.id.SnowflakeIdGenerator;
 import org.sy.delivery.order.domain.Order;
 import org.sy.delivery.order.domain.OrderRepository;
+import org.sy.delivery.outbox.domain.OutboxEventType;
+import org.sy.delivery.outbox.event.OrderPaidEvent;
+import org.sy.delivery.outbox.service.OutboxService;
 import org.sy.delivery.payment.domain.Payment;
 import org.sy.delivery.payment.domain.PaymentRepository;
 import org.sy.delivery.payment.dto.PaymentResponse;
@@ -27,6 +30,7 @@ public class PaymentService {
     private final OrderRepository orderRepository;
     private final PgClient pgClient;
     private final SnowflakeIdGenerator idGenerator;
+    private final OutboxService outboxService;
 
     @Transactional
     public PaymentResponse pay(Long userId, Long orderId, String idempotencyKey) {
@@ -67,9 +71,18 @@ public class PaymentService {
         paymentRepository.save(payment);
         order.markPaid();
 
+        // 6. 결제 완료 이벤트를 outbox에 저장 (결제와 같은 트랜잭션)
+        OrderPaidEvent event = new OrderPaidEvent(
+                order.getId(),
+                order.getStoreId(),
+                order.getUserId(),
+                payment.getAmount()
+        );
+        outboxService.append(order.getId(), OutboxEventType.ORDER_PAID, event);
+
         log.info("결제 승인: orderId={}, paymentId={}, amount={}", orderId, payment.getId(), payment.getAmount());
 
-        // 6. 저장한 결제로 응답
+        // 7. 저장한 결제로 응답
         return PaymentResponse.from(payment);
     }
 }

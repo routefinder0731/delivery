@@ -11,12 +11,18 @@ import org.sy.delivery.common.id.SnowflakeIdGenerator;
 import org.sy.delivery.order.domain.Order;
 import org.sy.delivery.order.domain.OrderRepository;
 import org.sy.delivery.order.domain.OrderStatus;
+import org.sy.delivery.outbox.domain.OutboxEvent;
+import org.sy.delivery.outbox.domain.OutboxEventRepository;
+import org.sy.delivery.outbox.domain.OutboxEventType;
+import org.sy.delivery.outbox.domain.OutboxStatus;
 import org.sy.delivery.payment.domain.PaymentRepository;
 import org.sy.delivery.payment.domain.PaymentStatus;
 import org.sy.delivery.payment.dto.PaymentResponse;
 import org.sy.delivery.payment.pg.PgClient;
 import org.sy.delivery.payment.pg.PgResult;
 import org.sy.delivery.support.IntegrationTestSupport;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -40,12 +46,16 @@ class PaymentFailureTest extends IntegrationTestSupport {
     OrderRepository orderRepository;
 
     @Autowired
+    OutboxEventRepository outboxEventRepository;
+
+    @Autowired
     SnowflakeIdGenerator idGenerator;
 
     @AfterEach
     void cleanUp() {
         paymentRepository.deleteAllInBatch();
         orderRepository.deleteAllInBatch();
+        outboxEventRepository.deleteAllInBatch();
     }
 
     private Long orderId;
@@ -98,5 +108,19 @@ class PaymentFailureTest extends IntegrationTestSupport {
         // 주문 ORDERED
         assertThat(orderRepository.findById(orderId).orElseThrow().getStatus())
                 .isEqualTo(OrderStatus.ORDERED);
+    }
+
+    @Test
+    @DisplayName("PG가 거절하면 outbox 이벤트는 저장되지 않는다")
+    void pgRejectedOutbox() {
+        // given
+        // PG가 거절하도록 설정
+        given(pgClient.approve(any(), anyInt())).willReturn(new PgResult(false, null));
+
+        // when
+        paymentService.pay(userId, orderId, "pay-key-1");
+
+        // then
+        assertThat(outboxEventRepository.findByAggregateId(orderId)).isEmpty();
     }
 }
