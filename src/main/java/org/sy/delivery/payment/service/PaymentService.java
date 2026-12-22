@@ -31,9 +31,12 @@ public class PaymentService {
     @Transactional
     public PaymentResponse pay(Long userId, Long orderId, String idempotencyKey) {
 
-        // 1. 이 키로 이미 결제했으면
-        // - 같은 주문 -> 그 결과를 그대로 반환 (PG 다시 안 부름)
-        // - 다른 주문 -> ErrorCode.IDEMPOTENCY_KEY_MISMATCH 예외
+        // 1. 내 주문을 락 걸고 조회 (없으면 ORDER_NOT_FOUND)
+        Order order = orderRepository.findByIdAndUserIdForUpdate(orderId, userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
+
+        // 2. 락을 얻은 뒤에 키 확인 (먼저 끝난 요청의 결제가 보인다)
+        //    - 같은 주문 → 그 결과 반환 / 다른 주문 → IDEMPOTENCY_KEY_MISMATCH
         Optional<Payment> existing = paymentRepository.findByIdempotencyKey(idempotencyKey);
         if (existing.isPresent()) {
             if (existing.get().getOrderId().equals(orderId)) {
@@ -42,10 +45,6 @@ public class PaymentService {
                 throw new BusinessException(ErrorCode.IDEMPOTENCY_KEY_MISMATCH);
             }
         }
-
-        // 2. 내 주문을 락 걸고 조회 (없으면 ORDER_NOT_FOUND)
-        Order order = orderRepository.findByIdAndUserIdForUpdate(orderId, userId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
 
         // 3. 결제 대기 상태인지 확인
         order.checkPayable();
