@@ -17,6 +17,12 @@ spring:
       host: localhost
       port: 6379
 
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: delivery
+      auto-offset-reset: earliest
+
   jpa:
     hibernate:
       # 테이블은 Flyway가 만들고, JPA는 엔티티와 테이블이 맞는지 검사만 함

@@ -6,15 +6,17 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.sy.delivery.common.BusinessException;
 import org.sy.delivery.common.ErrorCode;
 import org.sy.delivery.common.id.SnowflakeIdGenerator;
-import org.sy.delivery.menu.domain.Menu;
 import org.sy.delivery.order.domain.Order;
 import org.sy.delivery.order.domain.OrderRepository;
 import org.sy.delivery.order.domain.OrderStatus;
-import org.sy.delivery.payment.domain.Payment;
+import org.sy.delivery.outbox.domain.OutboxEvent;
+import org.sy.delivery.outbox.domain.OutboxEventRepository;
+import org.sy.delivery.outbox.domain.OutboxEventType;
+import org.sy.delivery.outbox.domain.OutboxStatus;
+import org.sy.delivery.outbox.service.OutboxService;
 import org.sy.delivery.payment.domain.PaymentRepository;
 import org.sy.delivery.payment.domain.PaymentStatus;
 import org.sy.delivery.payment.dto.PaymentResponse;
@@ -44,7 +46,13 @@ class PaymentServiceTest extends IntegrationTestSupport {
     SnowflakeIdGenerator idGenerator;
 
     @Autowired
-    private PaymentService paymentService;
+    PaymentService paymentService;
+
+    @Autowired
+    OutboxService outboxService;
+
+    @Autowired
+    OutboxEventRepository outboxEventRepository;
 
     Long orderId;
     Long userId;
@@ -53,6 +61,7 @@ class PaymentServiceTest extends IntegrationTestSupport {
     void cleanUp() {
         paymentRepository.deleteAllInBatch();
         orderRepository.deleteAllInBatch();
+        outboxEventRepository.deleteAllInBatch();
     }
 
     @BeforeEach
@@ -183,4 +192,24 @@ class PaymentServiceTest extends IntegrationTestSupport {
         assertThat(paymentRepository.count()).isEqualTo(1);
         assertThat(responses.get(0).paymentId()).isEqualTo(responses.get(1).paymentId());
     }
+
+    @Test
+    @DisplayName("결제에 성공하면 outbox에 ORDER_PAID 이벤트가 PENDING으로 저장된다")
+    void paidSuccessOutbox() {
+        // given
+        // when
+        paymentService.pay(userId, orderId, "pay-key-1");
+
+        // then
+        List<OutboxEvent> events = outboxEventRepository.findByAggregateId(orderId);
+
+        assertThat(events).hasSize(1);
+
+        OutboxEvent event = events.get(0);
+        assertThat(event.getEventType()).isEqualTo(OutboxEventType.ORDER_PAID);
+        assertThat(event.getStatus()).isEqualTo(OutboxStatus.PENDING);
+
+        assertThat(outboxEventRepository.count()).isEqualTo(1);
+    }
+
 }

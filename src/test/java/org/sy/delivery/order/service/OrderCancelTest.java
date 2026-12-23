@@ -16,6 +16,7 @@ import org.sy.delivery.order.domain.OrderItem;
 import org.sy.delivery.order.domain.OrderItemRepository;
 import org.sy.delivery.order.domain.OrderRepository;
 import org.sy.delivery.order.domain.OrderStatus;
+import org.sy.delivery.outbox.domain.OutboxEventRepository;
 import org.sy.delivery.payment.domain.PaymentRepository;
 import org.sy.delivery.payment.service.PaymentService;
 import org.sy.delivery.support.IntegrationTestSupport;
@@ -43,10 +44,13 @@ class OrderCancelTest extends IntegrationTestSupport {
     SnowflakeIdGenerator idGenerator;
 
     @Autowired
-    private PaymentService paymentService;
+    PaymentService paymentService;
 
     @Autowired
-    private PaymentRepository paymentRepository;
+    PaymentRepository paymentRepository;
+
+    @Autowired
+    OutboxEventRepository outboxEventRepository;
 
     Long menuId;
     Long orderId;
@@ -58,6 +62,7 @@ class OrderCancelTest extends IntegrationTestSupport {
         orderRepository.deleteAllInBatch();
         menuRepository.deleteAllInBatch();
         paymentRepository.deleteAllInBatch();
+        outboxEventRepository.deleteAllInBatch();
     }
 
     @BeforeEach

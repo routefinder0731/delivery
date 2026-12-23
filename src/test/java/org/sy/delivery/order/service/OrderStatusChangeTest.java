@@ -12,6 +12,7 @@ import org.sy.delivery.common.id.SnowflakeIdGenerator;
 import org.sy.delivery.order.domain.Order;
 import org.sy.delivery.order.domain.OrderRepository;
 import org.sy.delivery.order.domain.OrderStatus;
+import org.sy.delivery.outbox.domain.OutboxEventRepository;
 import org.sy.delivery.payment.domain.PaymentRepository;
 import org.sy.delivery.payment.service.PaymentService;
 import org.sy.delivery.store.domain.Store;
@@ -44,15 +45,19 @@ class OrderStatusChangeTest extends IntegrationTestSupport {
     OrderService orderService;
 
     @Autowired
-    private PaymentRepository paymentRepository;
+    PaymentRepository paymentRepository;
 
-    private Long orderId;
+    @Autowired
+    OutboxEventRepository outboxEventRepository;
+
+    Long orderId;
 
     @AfterEach
     void cleanUp() {
         paymentRepository.deleteAllInBatch();
         orderRepository.deleteAllInBatch();
         storeRepository.deleteAll();
+        outboxEventRepository.deleteAllInBatch();
     }
 
     @BeforeEach
@@ -100,7 +105,7 @@ class OrderStatusChangeTest extends IntegrationTestSupport {
         // given
         // when
         // then
-        assertThatThrownBy(() -> orderService.changeStatus(OWNER_ID+1L, orderId, OrderStatus.COOKING))
+        assertThatThrownBy(() -> orderService.changeStatus(OWNER_ID + 1L, orderId, OrderStatus.COOKING))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.FORBIDDEN);
