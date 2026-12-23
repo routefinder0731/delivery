@@ -6,4 +6,6 @@ import java.util.List;
 
 public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> {
     List<OutboxEvent> findByAggregateId(Long aggregateId);
+
+    List<OutboxEvent> findTop100ByStatusOrderByIdAsc(OutboxStatus status);
 }

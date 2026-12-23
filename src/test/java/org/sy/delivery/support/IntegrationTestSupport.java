@@ -3,6 +3,7 @@ package org.sy.delivery.support;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.mysql.MySQLContainer;
+import org.testcontainers.kafka.KafkaContainer;
 
 /**
  * 통합 테스트 공통 부모 클래스.
@@ -23,6 +24,9 @@ public abstract class IntegrationTestSupport {
     @ServiceConnection(name = "redis")
     static final GenericContainer<?> REDIS =
             new GenericContainer<>("redis:7.4-alpine").withExposedPorts(6379);
+
+    @ServiceConnection
+    static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka:3.8.1");
 
     static {
         MYSQL.start();
