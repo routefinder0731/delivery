@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# 같은 PR에 다시 push하면 이전 실행은 취소 (main은 취소하지 않음)
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Test
+        run: ./gradlew test
+        env:
+          # 테스트 전용 더미 키 (Base64). 실제 환경에서 사용 금지
+          JWT_SECRET: dGVzdC1zZWNyZXQta2V5LW11c3QtYmUtMzItYnl0ZXM=
+
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-report
+          path: build/reports/tests
+          if-no-files-found: ignore   # 컴파일 실패면 리포트가 없음
+          retention-days: 7
