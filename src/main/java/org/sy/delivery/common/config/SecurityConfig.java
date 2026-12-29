@@ -36,6 +36,7 @@ public class SecurityConfig {
                 // 2. 주소별 출입 규칙 (위에서부터 순서대로 검사)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/auth/**").permitAll()          // 회원가입, 로그인: 누구나
+                        .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll() // API 문서: 누구나
                         .requestMatchers("/error").permitAll()                   // 스프링 기본 에러 응답 경로
                         .requestMatchers("/api/v1/owner/**").hasRole("OWNER")    // 사장님 전용
                         .requestMatchers("/api/v1/rider/**").hasRole("RIDER")    // 라이더 전용
