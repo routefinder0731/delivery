@@ -66,5 +66,5 @@
 | 고객 | POST | /orders/{orderId}/cancel | 결제 전 주문 취소, 재고 복구 |
 | 고객 | POST | /orders/{orderId}/payments | 결제 (Idempotency-Key 헤더 필수) |
 
-설계 내용: [docs/design.md](docs/design.md)
+설계 내용: [docs/design.md](docs/design.md)  
 설계 결정 이유: [docs/adr/](docs/adr/README.md)
