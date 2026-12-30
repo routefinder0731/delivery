@@ -7,9 +7,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.cache.CacheManager;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.sy.delivery.common.config.CacheConfig;
 import org.sy.delivery.store.domain.StoreRepository;
 import org.sy.delivery.support.IntegrationTestSupport;
 import org.sy.delivery.user.domain.UserRepository;
@@ -49,8 +51,12 @@ class OwnerStoreIntegrationTest extends IntegrationTestSupport {
     @Autowired
     JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    CacheManager cacheManager;   // org.springframework.cache.CacheManager
+
     @AfterEach
     void cleanUp() {
+        cacheManager.getCache(CacheConfig.STORES_IN_DONG).clear();
         storeRepository.deleteAll();            // 배달 동네(컬렉션) 까지 함께 삭제
         userRepository.deleteAllInBatch();
     }
@@ -520,6 +526,57 @@ class OwnerStoreIntegrationTest extends IntegrationTestSupport {
                 """).andExpect(status().isOk());
         }
         return storeId;
+    }
+
+    @Test
+    @DisplayName("같은 동네 목록을 다시 조회하면 DB가 아니라 캐시에서 나온다")
+    void storesInDongAreCached() throws Exception {
+        String owner = loginAs("owner@delivery.com", "OWNER");
+        String customer = loginAs("customer@delivery.com", "CUSTOMER");
+        String storeId = createStore(owner, "강일 치킨", "CHICKEN", "1174010100", true);
+
+        // 첫 조회: 캐시가 비어 있으니 DB에서 읽고 Redis에 저장한다
+        mockMvc.perform(get(CUSTOMER_STORES_URL)
+                        .param("dongCode", "1174010100")
+                        .header("Authorization", "Bearer " + customer))
+                .andExpect(jsonPath("$[0].name").value("강일 치킨"));
+
+        // 서비스를 거치지 않고 DB만 직접 바꾼다 (@CacheEvict가 돌지 않음)
+        jdbcTemplate.update("UPDATE stores SET name = ? WHERE id = ?",
+                "몰래 바뀐 이름", Long.valueOf(storeId));
+
+        // 두 번째 조회: 옛 이름이 나오면 DB가 아니라 캐시에서 온 것
+        mockMvc.perform(get(CUSTOMER_STORES_URL)
+                        .param("dongCode", "1174010100")
+                        .header("Authorization", "Bearer " + customer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("강일 치킨"));
+    }
+
+    @Test
+    @DisplayName("가게가 영업을 종료하면 캐시가 지워져 다음 조회에서 바로 사라진다")
+    void closingStoreEvictsCache() throws Exception {
+        String owner = loginAs("owner@delivery.com", "OWNER");
+        String customer = loginAs("customer@delivery.com", "CUSTOMER");
+        String storeId = createStore(owner, "강일 치킨", "CHICKEN", "1174010100", true);
+
+        // 첫 조회: 1개가 보이고, 이 결과가 캐시에 저장된다
+        mockMvc.perform(get(CUSTOMER_STORES_URL)
+                        .param("dongCode", "1174010100")
+                        .header("Authorization", "Bearer " + customer))
+                .andExpect(jsonPath("$", hasSize(1)));
+
+        // 사장님이 영업 종료 → changeStatus의 @CacheEvict가 캐시를 지운다
+        patchJson(owner, STORES_URL + "/" + storeId + "/status", """
+            {"status":"CLOSED"}
+            """).andExpect(status().isOk());
+
+        // 다시 조회: 캐시가 지워졌으니 DB에서 새로 읽고, 닫힌 가게는 안 나온다
+        mockMvc.perform(get(CUSTOMER_STORES_URL)
+                        .param("dongCode", "1174010100")
+                        .header("Authorization", "Bearer " + customer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
     }
 
 }

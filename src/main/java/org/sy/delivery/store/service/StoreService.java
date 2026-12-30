@@ -1,10 +1,13 @@
 package org.sy.delivery.store.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.sy.delivery.common.BusinessException;
 import org.sy.delivery.common.ErrorCode;
+import org.sy.delivery.common.config.CacheConfig;
 import org.sy.delivery.common.id.SnowflakeIdGenerator;
 import org.sy.delivery.store.dto.StoreInfo;
 import org.sy.delivery.store.domain.Store;
@@ -54,6 +57,7 @@ public class StoreService {
 
     // 이름,최소주문금액,배달비 변경
     @Transactional
+    @CacheEvict(cacheNames = CacheConfig.STORES_IN_DONG, allEntries = true)
     public StoreResponse update(Long ownerId, Long storeId, StoreUpdateRequest request) {
         Store store = getOwnedStore(ownerId, storeId);
         store.update(request.name(), request.minOrderAmount(), request.deliveryFee());
@@ -62,6 +66,7 @@ public class StoreService {
 
     // 영업 상태 변경
     @Transactional
+    @CacheEvict(cacheNames = CacheConfig.STORES_IN_DONG, allEntries = true)
     public StoreResponse changeStatus(Long ownerId, Long storeId, StoreStatusRequest request) {
         Store store = getOwnedStore(ownerId, storeId);
         switch (request.status()) {
@@ -72,6 +77,7 @@ public class StoreService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = CacheConfig.STORES_IN_DONG, allEntries = true)
     public DeliveryAreaResponse changeDeliveryAreas(Long ownerId, Long storeId, DeliveryAreaRequest request) {
         Store store = getOwnedStore(ownerId, storeId);
         store.changeDeliveryAreas(request.dongCodes());
@@ -79,6 +85,8 @@ public class StoreService {
     }
 
     // 우리 동네로 배달되는 영업 중인 가게 목록 (고객용)
+    @Cacheable(cacheNames = CacheConfig.STORES_IN_DONG,
+            key = "#dongCode + ':' + (#category ?: 'ALL')")
     public List<StoreResponse> getStoresInDong(String dongCode, StoreCategory category) {
         return storeRepository.findAllInDong(dongCode, StoreStatus.OPEN, category)
                 .stream()
