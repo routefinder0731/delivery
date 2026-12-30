@@ -39,7 +39,7 @@
 ## 구현된 API
 
 모든 경로는 `/api/v1` 아래에 있습니다.
-앱을 실행한 뒤 `http://localhost:8080/swagger-ui/index.html`에서 Swagger로 직접 호출해 볼 수 있습니다.
+앱을 실행한 뒤 `http://32.236.56.233:8080/swagger-ui/index.html`에서 Swagger로 직접 호출해 볼 수 있습니다.
 
 | 역할 | Method | Path | 설명 |
 |---|---|---|---|
